@@ -1,4 +1,4 @@
-# Builds target\installer\quickfind-setup.exe.
+# Builds target\installer\rustfinder-setup.exe.
 # Needs Rust and Inno Setup (winget install JRSoftware.InnoSetup).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -19,14 +19,14 @@ $before = $env:CARGO_ENCODED_RUSTFLAGS
 $env:CARGO_ENCODED_RUSTFLAGS = @(
     "--remap-path-prefix=$env:USERPROFILE=home"
     "--remap-path-prefix=$cargoHome=cargo"
-    "--remap-path-prefix=$root=quickfind"
+    "--remap-path-prefix=$root=rustfinder"
 ) -join [char]0x1f
 Push-Location $root
 try {
     # Carry a new version number over to Cargo.lock. Dependencies stay as they are.
     cargo update --workspace --quiet
     if ($LASTEXITCODE) { throw 'cargo update failed' }
-    # A folder of its own: a quickfind that runs from target\release is in use.
+    # A folder of its own: a rustfinder that runs from target\release is in use.
     cargo build --release --locked --target-dir $out
     if ($LASTEXITCODE) { throw 'cargo build failed' }
 } finally {
@@ -34,12 +34,12 @@ try {
     $env:CARGO_ENCODED_RUSTFLAGS = $before
 }
 
-$exe = Join-Path $out 'release\quickfind.exe'
+$exe = Join-Path $out 'release\rustfinder.exe'
 $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($exe))
 if ($text.IndexOf($env:USERPROFILE, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
     throw "$exe contains the path $env:USERPROFILE"
 }
 
-& $iscc /Q "/DVersion=$version" "/DExe=$exe" "/O$out" (Join-Path $PSScriptRoot 'quickfind.iss')
+& $iscc /Q "/DVersion=$version" "/DExe=$exe" "/O$out" (Join-Path $PSScriptRoot 'rustfinder.iss')
 if ($LASTEXITCODE) { throw 'Inno Setup failed' }
-"Built $out\quickfind-setup.exe (version $version)"
+"Built $out\rustfinder-setup.exe (version $version)"

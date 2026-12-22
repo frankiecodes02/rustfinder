@@ -5,6 +5,8 @@ mod launch;
 #[cfg(windows)]
 mod resident;
 mod search;
+#[cfg(windows)]
+mod update;
 mod worker;
 
 use std::{sync::mpsc, thread::JoinHandle};
@@ -21,6 +23,8 @@ const SIZE: egui::Vec2 = vec2(720.0, 480.0);
 const ROW: f32 = 46.0;
 const BACKGROUND: Color32 = Color32::from_rgb(24, 25, 31);
 const SELECTED: Color32 = Color32::from_rgb(48, 52, 70);
+#[cfg(windows)]
+const UPDATE: Color32 = Color32::from_rgb(42, 74, 122);
 const TEXT: Color32 = Color32::from_rgb(230, 232, 240);
 const DIM: Color32 = Color32::from_rgb(140, 145, 165);
 
@@ -32,8 +36,8 @@ fn main() -> eframe::Result {
     #[cfg_attr(not(windows), expect(unused_mut))]
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("quickfind")
-            .with_app_id("quickfind")
+            .with_title("rustfinder")
+            .with_app_id("rustfinder")
             .with_inner_size(SIZE)
             // Tiling window managers float and centre windows of a fixed size.
             .with_resizable(false)
@@ -52,7 +56,7 @@ fn main() -> eframe::Result {
     }
     let (keep, refresher) = mpsc::channel::<JoinHandle<()>>();
     let result = eframe::run_native(
-        "quickfind",
+        "rustfinder",
         options,
         Box::new(move |cc| {
             let ctx = cc.egui_ctx.clone();
@@ -107,6 +111,7 @@ struct Resident {
     /// appears it does not flash the previous search.
     hide_after: Option<u8>,
     refreshed: std::time::Instant,
+    updates: update::Updates,
 }
 
 /// Opening the window again within this time does not walk the disk again.
@@ -155,8 +160,14 @@ impl App {
             let _ = outbox.send(command);
             ctx.request_repaint();
         });
-        let refreshed = std::time::Instant::now();
-        self.resident = Some(Resident { window, commands, hide_after: hidden.then_some(1), refreshed });
+        let ctx = cc.egui_ctx.clone();
+        self.resident = Some(Resident {
+            window,
+            commands,
+            hide_after: hidden.then_some(1),
+            refreshed: std::time::Instant::now(),
+            updates: update::Updates::watch(move || ctx.request_repaint()),
+        });
         Ok(())
     }
 
@@ -178,6 +189,9 @@ impl App {
                 ctx.request_repaint();
             }
             None => {}
+        }
+        if let Some(message) = resident.updates.poll() {
+            self.error = Some(message);
         }
         while let Some(command) = self.resident.as_ref().and_then(|r| r.commands.try_recv().ok()) {
             match command {
@@ -349,6 +363,30 @@ impl App {
         }
     }
 
+    /// Offers a newer version, if there is one.
+    #[cfg(windows)]
+    fn update_bar(&mut self, ui: &mut egui::Ui) {
+        let Some(updates) = self.resident.as_mut().map(|r| &mut r.updates) else { return };
+        let (text, sense) = match updates.state {
+            None => return,
+            Some(update::State::Available(version)) => {
+                (format!("rustfinder {version} is available. Click here to update"), Sense::click())
+            }
+            Some(update::State::Installing(version)) => {
+                (format!("Updating to rustfinder {version}…"), Sense::hover())
+            }
+        };
+        let (rect, bar) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), sense);
+        let fill = if bar.hovered() { UPDATE.gamma_multiply(1.3) } else { UPDATE };
+        ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
+        ui.painter().text(rect.center(), Align2::CENTER_CENTER, text, FontId::proportional(13.0), TEXT);
+        if bar.clicked() {
+            self.error = None;
+            updates.install();
+        }
+        ui.add_space(6.0);
+    }
+
     fn message(&self) -> Option<String> {
         if let Some(prompt) = self.web_prompt() {
             return Some(if prompt.is_empty() {
@@ -435,6 +473,8 @@ impl eframe::App for App {
                     });
                 });
                 ui.add_space(6.0);
+                #[cfg(windows)]
+                self.update_bar(ui);
                 ui.with_layout(egui::Layout::top_down(Align::Min), |ui| match self.message() {
                     Some(text) => {
                         let at = ui.available_rect_before_wrap().center();

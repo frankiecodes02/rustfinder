@@ -1,4 +1,4 @@
-# quickfind
+# rustfinder
 
 A fast file search for Windows. Press **Shift+Win** anywhere, type part of a
 name, and press Enter to open the file.
@@ -7,17 +7,17 @@ name, and press Enter to open the file.
 
 You need 64-bit Windows 10 or 11. No administrator rights are needed.
 
-1. Download `quickfind-setup.exe` from the
-   [latest release](https://github.com/frankiecodes02/quickfind/releases/latest),
+1. Download `rustfinder-setup.exe` from the
+   [latest release](https://github.com/frankiecodes02/rustfinder/releases/latest),
    or use the copy you were sent.
 2. Run it. Windows may say **"Windows protected your PC"**, because the
    installer is not signed. If you got the file from the link above or from
    someone you trust, click **More info**, then **Run anyway**.
-3. Leave **Start quickfind when I sign in to Windows** ticked if you want the
+3. Leave **Start rustfinder when I sign in to Windows** ticked if you want the
    shortcut to always work, then click **Next** and **Install**.
-4. Leave **Start quickfind now** ticked and click **Finish**.
+4. Leave **Start rustfinder now** ticked and click **Finish**.
 
-The first time, quickfind reads the names of all files on your drives. This can
+The first time, rustfinder reads the names of all files on your drives. This can
 take a moment. After that, searches are instant.
 
 ## Use
@@ -43,21 +43,28 @@ the next time you open it.
 ## Good to know
 
 - **It keeps running in the background** so that Shift+Win works. To quit it,
-  end `quickfind` in Task Manager. To start it again, open quickfind from the
+  end `rustfinder` in Task Manager. To start it again, open rustfinder from the
   Start menu.
 - **It searches names, not the contents of files.** It covers internal and USB
   drives, but not network drives.
 - **Your file names stay on your PC.** The list is stored in
-  `%LOCALAPPDATA%\quickfind`. Only what you type after `@` is sent to Google,
-  when you press Enter.
+  `%LOCALAPPDATA%\rustfinder`. What you type after `@` is sent to Google when you
+  press Enter. rustfinder also asks GitHub once a day whether there is a newer
+  version, without sending anything about you or your files.
 
 ## Update
 
-Run the newer `quickfind-setup.exe`. It closes and replaces the old version.
+When there is a newer version, a blue bar appears in the search window. Click it,
+and rustfinder downloads the new version, installs it and starts again.
+
+Versions before 0.1.2, which were called quickfind, cannot do this. To update
+those, download and run the
+[latest installer](https://github.com/frankiecodes02/rustfinder/releases/latest).
+It replaces quickfind, so there is no need to uninstall that first.
 
 ## Uninstall
 
-Open **Settings > Apps > Installed apps**, find quickfind, and choose
+Open **Settings > Apps > Installed apps**, find rustfinder, and choose
 **Uninstall**. This also removes the list of file names and the startup entry.
 
 ## Build it yourself
@@ -79,7 +86,7 @@ cargo test
 cargo build --release
 ```
 
-The program is `target\release\quickfind.exe`. If a copy started from there is
+The program is `target\release\rustfinder.exe`. If a copy started from there is
 running, end it in Task Manager before you build again.
 
 To build the installer:
@@ -89,11 +96,11 @@ winget install JRSoftware.InnoSetup
 powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-This creates `target\installer\quickfind-setup.exe`. The version number comes
+This creates `target\installer\rustfinder-setup.exe`. The version number comes
 from `Cargo.toml`.
 
 ### Linux
 
 There is no installer for Linux. Run `cargo build --release` and bind
-`target/release/quickfind` to a shortcut in your desktop settings. There,
-quickfind closes after each search instead of staying in the background.
+`target/release/rustfinder` to a shortcut in your desktop settings. There,
+rustfinder closes after each search instead of staying in the background.

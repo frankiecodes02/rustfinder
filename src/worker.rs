@@ -46,7 +46,7 @@ impl Worker {
             let _ = outbox.send(event);
             wake();
         };
-        let cache = dirs::cache_dir().map(|dir| dir.join("quickfind"));
+        let cache = dirs::cache_dir().map(|dir| dir.join("rustfinder"));
 
         let answer = send.clone();
         let cached = cache.clone();

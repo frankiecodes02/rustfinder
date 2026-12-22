@@ -293,7 +293,7 @@ pub mod tests {
 
     impl Tree {
         pub fn new(name: &str, files: &[&str]) -> Self {
-            let root = std::env::temp_dir().join(format!("quickfind-{name}-{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("rustfinder-{name}-{}", std::process::id()));
             for file in files {
                 let path = root.join(file);
                 fs::create_dir_all(path.parent().unwrap()).unwrap();

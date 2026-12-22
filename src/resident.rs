@@ -58,10 +58,10 @@ enum Signal {
 /// ask for the window. The handle is never closed, as it is needed until exit.
 pub struct Claim(isize);
 
-/// `None` if quickfind is already running. It has then been told to appear,
+/// `None` if rustfinder is already running. It has then been told to appear,
 /// unless this start was to be `hidden`.
 pub fn claim(hidden: bool) -> Option<Claim> {
-    let name: Vec<u16> = "Local\\quickfind-show\0".encode_utf16().collect();
+    let name: Vec<u16> = "Local\\rustfinder-show\0".encode_utf16().collect();
     // SAFETY: `name` is NUL-terminated and outlives the call; the handle is checked.
     unsafe {
         let event = CreateEventW(null(), 0, 0, name.as_ptr());

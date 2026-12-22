@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn finds_the_root_itself() {
         let tree = Tree::new("root", &["a"]);
-        let hits = search(&tree.index(), "/quickfind-root", 50).0;
+        let hits = search(&tree.index(), "/rustfinder-root", 50).0;
         assert_eq!(hits[0].path(), tree.0);
     }
 
@@ -301,7 +301,7 @@ mod tests {
         let (roots, skip) = crate::index::roots();
         let index = Index::build(&roots, &skip).unwrap();
         println!("walk {:?}, {} files, {} unreadable", clock.elapsed(), index.len(), index.unreadable);
-        let file = std::env::temp_dir().join(format!("quickfind-timing-{}", std::process::id()));
+        let file = std::env::temp_dir().join(format!("rustfinder-timing-{}", std::process::id()));
         index.save(&file).unwrap();
         let clock = std::time::Instant::now();
         let loaded = Index::load(&file);

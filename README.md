@@ -1,6 +1,6 @@
 # rustfinder
 
-A fast file search for Windows. Press **Shift+Win** anywhere, type part of a
+A fast file search for Windows. Press **Alt+Space** anywhere, type part of a
 name, and press Enter to open the file.
 
 ## Install
@@ -24,7 +24,7 @@ take a moment. After that, searches are instant.
 
 | Press | To |
 | --- | --- |
-| **Shift+Win** | Open the search window, or hide it again |
+| **Alt+Space** | Open the search window, or hide it again |
 | **↑** / **↓** | Select a result |
 | **Enter** or click | Open it |
 | **Ctrl+Enter** or Ctrl+click | Show it in its folder |
@@ -42,9 +42,11 @@ the next time you open it.
 
 ## Good to know
 
-- **It keeps running in the background** so that Shift+Win works. To quit it,
+- **It keeps running in the background** so that Alt+Space works. To quit it,
   end `rustfinder` in Task Manager. To start it again, open rustfinder from the
   Start menu.
+- **If Alt+Space does nothing**, open rustfinder from the Start menu. It tells you
+  if another program, such as PowerToys, already uses that shortcut.
 - **It searches names, not the contents of files.** It covers internal and USB
   drives, but not network drives.
 - **Your file names stay on your PC.** The list is stored in

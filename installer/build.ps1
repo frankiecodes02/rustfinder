@@ -23,6 +23,9 @@ $env:CARGO_ENCODED_RUSTFLAGS = @(
 ) -join [char]0x1f
 Push-Location $root
 try {
+    # Carry a new version number over to Cargo.lock. Dependencies stay as they are.
+    cargo update --workspace --quiet
+    if ($LASTEXITCODE) { throw 'cargo update failed' }
     # A folder of its own: a quickfind that runs from target\release is in use.
     cargo build --release --locked --target-dir $out
     if ($LASTEXITCODE) { throw 'cargo build failed' }

@@ -35,7 +35,7 @@ take a moment. After that, searches are instant.
 | `report` | Files with "report" in the name |
 | `holiday jpg` | Files that match both words. One of them may be in the name of a folder the file is in |
 | `/steamapps` | Folders with that name |
-| `@weather tomorrow` | A Google search, opened in Firefox (which must be installed) |
+| `@weather tomorrow` | A Google search, opened in your default browser |
 
 Drag the window with the left mouse button to move it. It is back in the centre
 the next time you open it.

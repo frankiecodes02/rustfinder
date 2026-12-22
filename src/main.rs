@@ -261,7 +261,7 @@ impl App {
             if prompt.is_empty() {
                 return;
             }
-            launch::google_in_firefox(prompt)
+            launch::google(prompt)
         } else if self.input.trim().is_empty() {
             return;
         } else if self.answered != self.input {
@@ -352,7 +352,7 @@ impl App {
     fn message(&self) -> Option<String> {
         if let Some(prompt) = self.web_prompt() {
             return Some(if prompt.is_empty() {
-                "Type a prompt to search Google in Firefox".into()
+                "Type a prompt to search Google".into()
             } else {
                 format!("Press Enter to search Google for “{prompt}”")
             });

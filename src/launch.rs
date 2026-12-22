@@ -23,8 +23,9 @@ pub fn reveal(path: &Path) -> io::Result<()> {
     open::that_detached(path.parent().unwrap_or(path))
 }
 
-pub fn google_in_firefox(prompt: &str) -> io::Result<()> {
-    open::with_detached(google_url(prompt), "firefox")
+/// Search Google in the default browser.
+pub fn google(prompt: &str) -> io::Result<()> {
+    open::that_detached(google_url(prompt))
 }
 
 fn google_url(prompt: &str) -> String {

@@ -11,6 +11,11 @@ use crate::index::{Index, NO_PARENT};
 
 const CHUNK: usize = 1 << 15;
 
+/// The best few programs are moved up by this much, which puts them above most
+/// other files. Only a few, so that other files stay on the first screen.
+const PROMOTED: usize = 5;
+const PROMOTION: i32 = 215;
+
 #[derive(Debug, Clone)]
 pub struct Hit {
     pub name: String,
@@ -52,24 +57,26 @@ pub fn search(index: &Index, query: &str, limit: usize) -> (Vec<Hit>, usize) {
         return search_folders(index, &query, &terms, &in_dirs, limit);
     }
 
-    let (best, total) = (0..index.len().div_ceil(CHUNK))
+    let best = (0..index.len().div_ceil(CHUNK))
         .into_par_iter()
         .map(|chunk| {
             let from = chunk * CHUNK;
             let to = (from + CHUNK).min(index.len());
             search_range(index, &query, &terms, &in_dirs, from..to, limit)
         })
-        .reduce(
-            || (BinaryHeap::new(), 0),
-            |(mut a, n), (b, m)| {
-                for item in b {
-                    push_bounded(&mut a, item, limit);
-                }
-                (a, n + m)
-            },
-        );
+        .reduce(Best::default, |mut a, b| {
+            for item in b.files {
+                push_bounded(&mut a.files, item, limit);
+            }
+            for item in b.programs {
+                push_bounded(&mut a.programs, item, PROMOTED);
+            }
+            a.total += b.total;
+            a
+        });
+    let total = best.total;
     let hits = best
-        .into_sorted_vec()
+        .ranked(limit)
         .into_iter()
         .map(|Reverse((_, Reverse(i)))| Hit {
             name: index.files.get(i).to_owned(),
@@ -77,6 +84,26 @@ pub fn search(index: &Index, query: &str, limit: usize) -> (Vec<Hit>, usize) {
         })
         .collect();
     (hits, total)
+}
+
+/// The best files so far. A program can be in both lists.
+#[derive(Default)]
+struct Best {
+    files: BinaryHeap<Ranked>,
+    programs: BinaryHeap<Ranked>,
+    total: usize,
+}
+
+impl Best {
+    /// Best first, with the programs moved up.
+    fn ranked(self, limit: usize) -> Vec<Ranked> {
+        let mut all = self.files.into_vec();
+        all.retain(|Reverse((_, file))| !self.programs.iter().any(|Reverse((_, p))| p == file));
+        all.extend(self.programs.into_iter().map(|Reverse((score, file))| Reverse((score + PROMOTION, file))));
+        all.sort_unstable();
+        all.truncate(limit);
+        all
+    }
 }
 
 fn search_folders(
@@ -137,11 +164,10 @@ fn search_range(
     in_dirs: &[Vec<bool>],
     range: std::ops::Range<usize>,
     limit: usize,
-) -> (BinaryHeap<Ranked>, usize) {
+) -> Best {
     let names = &index.files_lower;
     let text = &names.bytes()[..names.start(range.end)];
-    let mut best = BinaryHeap::with_capacity(limit);
-    let mut total = 0;
+    let mut best = Best::default();
     for (t, term) in terms.iter().enumerate() {
         let mut file = range.start;
         let mut at = names.start(file);
@@ -154,8 +180,12 @@ fn search_range(
             if terms[..t].iter().all(|earlier| earlier.find(name).is_none())
                 && let Some(score) = score(index, query, terms, in_dirs, index.file_dir[file], name)
             {
-                total += 1;
-                push_bounded(&mut best, Reverse((score, Reverse(file))), limit);
+                let item = Reverse((score, Reverse(file)));
+                best.total += 1;
+                push_bounded(&mut best.files, item, limit);
+                if name.ends_with(b".exe") {
+                    push_bounded(&mut best.programs, item, PROMOTED);
+                }
             }
             file += 1;
             if file == range.end {
@@ -164,7 +194,7 @@ fn search_range(
             at = names.start(file);
         }
     }
-    (best, total)
+    best
 }
 
 /// `dir` is the folder that holds the item called `name`.
@@ -193,12 +223,13 @@ fn score(
         _ => (name, &[][..]),
     };
     if name == query.as_bytes() {
-        score += 200;
+        // Whoever types the extension too wants this very file, not a program.
+        score += if ext.is_empty() { 200 } else { 400 };
     } else if stem == query.as_bytes() {
         score += 150;
     }
-    // Things you launch: programs and their shortcuts.
-    if matches!(ext, b"lnk" | b"exe" | b"desktop") {
+    // Things you launch. Not shortcuts: they would hide the programs themselves.
+    if matches!(ext, b"exe" | b"desktop") {
         score += 15;
     }
     Some(score)
@@ -255,6 +286,33 @@ mod tests {
         let index = tree.index();
         assert!(search(&index, "config", 50).0[0].dir.contains('c'));
         assert!(!search(&index, "config", 50).0[0].dir.contains("node_modules"));
+    }
+
+    #[test]
+    fn programs_come_before_shortcuts_and_other_files() {
+        let tree = Tree::new(
+            "programs",
+            &["tool.lnk", "tool.txt", "a/b/c/d/tool.exe", "a/b/c/d/MyTool.exe", "a/b/c/d/mytool.txt"],
+        );
+        let index = tree.index();
+        let found = names(&index, "tool");
+        assert_eq!(found[..2], ["tool.exe", "MyTool.exe"]);
+        assert_eq!(found.len(), 5);
+        // Whoever types the whole name of another file wants that file.
+        assert_eq!(names(&index, "tool.lnk"), ["tool.lnk"]);
+        let tree = Tree::new("double", &["tool.txt.exe", "tool.txt"]);
+        assert_eq!(names(&tree.index(), "tool.txt"), ["tool.txt", "tool.txt.exe"]);
+    }
+
+    #[test]
+    fn many_programs_leave_room_for_other_files() {
+        let programs: Vec<String> = (10..70).map(|i| format!("app-{i}.exe")).collect();
+        let mut files: Vec<&str> = programs.iter().map(String::as_str).collect();
+        files.push("app.txt");
+        let tree = Tree::new("room", &files);
+        let (hits, total) = search(&tree.index(), "app", 50);
+        assert_eq!((hits.len(), total), (50, 61));
+        assert_eq!(hits.iter().position(|hit| hit.name == "app.txt"), Some(PROMOTED));
     }
 
     #[test]

@@ -32,7 +32,7 @@ take a moment. After that, searches are instant.
 
 | Type | To find |
 | --- | --- |
-| `report` | Files with "report" in the name |
+| `report` | Files with "report" in the name. The best matching programs (`.exe`) come first |
 | `holiday jpg` | Files that match both words. One of them may be in the name of a folder the file is in |
 | `/steamapps` | Folders with that name |
 | `@weather tomorrow` | A Google search, opened in your default browser |

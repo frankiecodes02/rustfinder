@@ -62,10 +62,11 @@ Filename: "{app}\rustfinder.exe"; Description: "Start rustfinder now"; Flags: no
 Filename: "{app}\rustfinder.exe"; Flags: nowait; Check: Updating
 
 [UninstallDelete]
-; The list of file names that rustfinder keeps to search quickly.
+; The list of file names that rustfinder keeps to search quickly, and the settings.
 Type: files; Name: "{localappdata}\rustfinder\index.bin"
 Type: files; Name: "{localappdata}\rustfinder\index.tmp"
 Type: files; Name: "{localappdata}\rustfinder\lock"
+Type: files; Name: "{localappdata}\rustfinder\settings.txt"
 Type: dirifempty; Name: "{localappdata}\rustfinder"
 
 [Code]

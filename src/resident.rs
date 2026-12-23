@@ -5,6 +5,7 @@
 //! cheats to the anti-cheat software of games.
 
 use std::{
+    ffi::c_void,
     ptr::{null, null_mut},
     sync::mpsc::channel,
     thread,
@@ -14,7 +15,12 @@ use windows_sys::Win32::{
     Foundation::{
         ERROR_ALREADY_EXISTS, ERROR_HOTKEY_ALREADY_REGISTERED, GetLastError, HWND, POINT, RECT,
     },
+    Graphics::Dwm::{
+        DWMWA_BORDER_COLOR, DWMWA_COLOR_DEFAULT, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+        DWMWCP_ROUND, DWMWCP_ROUNDSMALL, DwmSetWindowAttribute,
+    },
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint},
+    System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
     System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject},
     UI::{
         Input::KeyboardAndMouse::{MOD_ALT, MOD_NOREPEAT, RegisterHotKey, VK_SPACE},
@@ -25,6 +31,8 @@ use windows_sys::Win32::{
         },
     },
 };
+
+use crate::settings::{Corners, Settings};
 
 const ASFW_ANY: u32 = u32::MAX;
 
@@ -123,6 +131,70 @@ impl Resident {
     pub fn hide(&self) {
         // SAFETY: a stale window handle makes the call fail, nothing more.
         unsafe { ShowWindow(self.window as HWND, SW_HIDE) };
+    }
+
+    /// Set the looks that only Windows can give a window. `false` if this
+    /// version of Windows does not have them: they came with Windows 11.
+    pub fn style(&self, settings: &Settings) -> bool {
+        let set = |attribute: i32, value: u32| {
+            // SAFETY: all of these attributes are four bytes, and unknown ones
+            // and stale window handles make the call fail, nothing more.
+            unsafe {
+                let size = size_of::<u32>() as u32;
+                DwmSetWindowAttribute(self.window as HWND, attribute as u32, (&raw const value).cast(), size) == 0
+            }
+        };
+        let corners = match settings.corners {
+            Corners::Square => DWMWCP_DONOTROUND,
+            Corners::Slight => DWMWCP_ROUNDSMALL,
+            Corners::Round => DWMWCP_ROUND,
+        };
+        let [red, green, blue, _] = settings.theme().accent.to_array();
+        let border =
+            if settings.border { u32::from_le_bytes([red, green, blue, 0]) } else { DWMWA_COLOR_DEFAULT };
+        set(DWMWA_BORDER_COLOR, border);
+        blur_behind(self.window as HWND, settings.frosted);
+        set(DWMWA_WINDOW_CORNER_PREFERENCE, corners as u32)
+    }
+}
+
+/// Blur what shines through the window. Windows has a documented way as well
+/// (DWMWA_SYSTEMBACKDROP_TYPE), but that often shows plain grey instead.
+fn blur_behind(window: HWND, on: bool) {
+    #[repr(C)]
+    struct Accent {
+        state: u32,
+        flags: u32,
+        color: u32,
+        animation: u32,
+    }
+    #[repr(C)]
+    struct Attribute {
+        number: u32,
+        value: *mut c_void,
+        size: usize,
+    }
+    type SetAttribute = unsafe extern "system" fn(HWND, *mut Attribute) -> i32;
+    const ACCENT: u32 = 19;
+    const DISABLED: u32 = 0;
+    const ACRYLIC: u32 = 4;
+    /// As good as see-through: the app paints the colour itself. With 0, there is no blur.
+    const TINT: u32 = 0x0100_0000;
+
+    let library: Vec<u16> = "user32.dll\0".encode_utf16().collect();
+    // SAFETY: the names are NUL-terminated, and user32 stays loaded. The function
+    // has had this signature since Windows 10, and is not called if it is gone. It
+    // copies the structs, and a stale window handle makes it fail, nothing more.
+    unsafe {
+        let user32 = GetModuleHandleW(library.as_ptr());
+        let Some(function) = GetProcAddress(user32, c"SetWindowCompositionAttribute".as_ptr().cast()) else {
+            return;
+        };
+        let set: SetAttribute = std::mem::transmute(function);
+        let state = if on { ACRYLIC } else { DISABLED };
+        let mut accent = Accent { state, flags: 0, color: TINT, animation: 0 };
+        let value = (&raw mut accent).cast();
+        set(window, &mut Attribute { number: ACCENT, value, size: size_of::<Accent>() });
     }
 }
 

@@ -40,6 +40,13 @@ take a moment. After that, searches are instant.
 Drag the window with the left mouse button to move it. It is back in the centre
 the next time you open it.
 
+## Settings
+
+Click the cog in the top right corner of the search window. You can choose from ten
+colour schemes, make the window transparent, and change the size of the results.
+On Windows 11 there are also frosted glass, a coloured border and a choice of
+corners. Changes are saved right away.
+
 ## Good to know
 
 - **It keeps running in the background** so that Alt+Space works. To quit it,
@@ -67,7 +74,7 @@ It replaces quickfind, so there is no need to uninstall that first.
 ## Uninstall
 
 Open **Settings > Apps > Installed apps**, find rustfinder, and choose
-**Uninstall**. This also removes the list of file names and the startup entry.
+**Uninstall**. This also removes the list of file names, the settings and the startup entry.
 
 ## Build it yourself
 

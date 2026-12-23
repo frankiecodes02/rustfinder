@@ -2,7 +2,7 @@
 //! its folders, and at least one word must be in the file name. A query that
 //! starts with a slash finds folders in the same way.
 
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap, ops::Range};
 
 use memchr::memmem::Finder;
 use rayon::prelude::*;
@@ -33,16 +33,44 @@ pub fn folder_query(query: &str) -> Option<&str> {
     query.trim_start().strip_prefix('/').map(str::trim)
 }
 
+/// The parts of `name` that a search for `query` finds, from left to right.
+pub fn matched(query: &str, name: &str) -> Vec<Range<usize>> {
+    let query = folder_query(query).unwrap_or(query).to_lowercase();
+    // Lower case can take more bytes. Remember where each one came from.
+    let mut lower = String::with_capacity(name.len());
+    let mut origin = Vec::with_capacity(name.len());
+    for (at, c) in name.char_indices() {
+        lower.extend(c.to_lowercase());
+        origin.resize(lower.len(), at..at + c.len_utf8());
+    }
+    let mut marked = vec![false; name.len()];
+    for word in words(&query) {
+        for (at, _) in lower.match_indices(word) {
+            for from in &origin[at..at + word.len()] {
+                marked[from.clone()].fill(true);
+            }
+        }
+    }
+    let mut parts: Vec<Range<usize>> = Vec::new();
+    for at in (0..name.len()).filter(|&at| marked[at]) {
+        match parts.last_mut() {
+            Some(part) if part.end == at => part.end += 1,
+            _ => parts.push(at..at + 1),
+        }
+    }
+    parts
+}
+
+fn words(query: &str) -> impl Iterator<Item = &str> {
+    query.split(|c: char| c.is_whitespace() || c == '/' || c == '\\').filter(|word| !word.is_empty())
+}
+
 /// The best `limit` hits, best first, and how many files (or folders) matched
 /// in all.
 pub fn search(index: &Index, query: &str, limit: usize) -> (Vec<Hit>, usize) {
     let folders = folder_query(query);
     let query = folders.unwrap_or(query).trim().to_lowercase();
-    let terms: Vec<Finder> = query
-        .split(|c: char| c.is_whitespace() || c == '/' || c == '\\')
-        .filter(|t| !t.is_empty())
-        .map(|t| Finder::new(t.as_bytes()))
-        .collect();
+    let terms: Vec<Finder> = words(&query).map(|word| Finder::new(word.as_bytes())).collect();
     if terms.is_empty() {
         return (Vec::new(), 0);
     }
@@ -162,7 +190,7 @@ fn search_range(
     query: &str,
     terms: &[Finder],
     in_dirs: &[Vec<bool>],
-    range: std::ops::Range<usize>,
+    range: Range<usize>,
     limit: usize,
 ) -> Best {
     let names = &index.files_lower;
@@ -302,6 +330,21 @@ mod tests {
         assert_eq!(names(&index, "tool.lnk"), ["tool.lnk"]);
         let tree = Tree::new("double", &["tool.txt.exe", "tool.txt"]);
         assert_eq!(names(&tree.index(), "tool.txt"), ["tool.txt", "tool.txt.exe"]);
+    }
+
+    #[test]
+    fn marks_what_was_searched_for() {
+        let marked = |query, name: &str| -> Vec<String> {
+            matched(query, name).into_iter().map(|part| name[part].to_owned()).collect()
+        };
+        assert_eq!(marked("steam", "SteamService Steam.exe"), ["Steam", "Steam"]);
+        assert_eq!(marked("/steam apps", "SteamApps"), ["SteamApps"]);
+        assert_eq!(marked("riot nowhere", "a riot.txt"), ["riot"]);
+        assert_eq!(marked("smörgås", "RÄKSMÖRGÅS.txt"), ["SMÖRGÅS"]);
+        // The first letter takes more bytes in lower case.
+        assert_eq!(marked("st", "İstanbul"), ["st"]);
+        assert_eq!(marked("i", "İx"), ["İ"]);
+        assert!(marked("", "a").is_empty() && marked("b", "a").is_empty());
     }
 
     #[test]
